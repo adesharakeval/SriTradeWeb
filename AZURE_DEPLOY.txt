@@ -1,0 +1,236 @@
+
+TRADEDESK — AZURE FREE TIER DEPLOYMENT GUIDE
+=============================================
+Your app will be live at: https://tradedesk-YOURNAME.azurewebsites.net
+Cost: ₹0 (Free F1 tier — 60 CPU minutes/day, 1GB RAM)
+
+
+════════════════════════════════════════════
+PREREQUISITES (One time setup — 10 minutes)
+════════════════════════════════════════════
+
+STEP 1 — Create free Azure account
+  → Go to: https://azure.microsoft.com/free
+  → Sign up with Microsoft account
+  → No credit card needed for Free tier
+  → You get $200 credit for 30 days + always-free services
+
+STEP 2 — Install Azure CLI
+  → Download from: https://aka.ms/installazurecliwindows
+  → Run installer
+  → Open Command Prompt and verify:
+       az --version
+  → Should show: azure-cli 2.x.x
+
+STEP 3 — Install Docker Desktop
+  → Download from: https://www.docker.com/products/docker-desktop
+  → Install and start Docker Desktop
+  → Verify in Command Prompt:
+       docker --version
+  → Should show: Docker version 24.x.x
+
+
+════════════════════════════════════════════
+DEPLOY (Every time — 5 minutes)
+════════════════════════════════════════════
+
+Open Command Prompt in your TradeDeskAPI folder
+(where Dockerfile is located)
+
+
+--- STEP 4: Login to Azure ---
+
+  az login
+
+  → Browser opens → sign in with your Microsoft account
+  → Command prompt shows your subscription
+
+
+--- STEP 5: Create Resource Group (first time only) ---
+
+  az group create --name TradeDesk-RG --location centralindia
+
+  → Output: { "provisioningState": "Succeeded" }
+
+
+--- STEP 6: Create Azure Container Registry (first time only) ---
+
+  az acr create --resource-group TradeDesk-RG --name tradedeskregistry --sku Free
+
+  NOTE: Replace "tradedeskregistry" with a unique name if taken
+  → Output shows loginServer: tradedeskregistry.azurecr.io
+
+
+--- STEP 7: Login to Container Registry ---
+
+  az acr login --name tradedeskregistry
+
+
+--- STEP 8: Build and Push Docker Image ---
+
+  docker build -t tradedesk .
+  docker tag tradedesk tradedeskregistry.azurecr.io/tradedesk:latest
+  docker push tradedeskregistry.azurecr.io/tradedesk:latest
+
+  → Takes 2-3 minutes first time
+  → Faster on subsequent pushes
+
+
+--- STEP 9: Create App Service Plan (Free tier) ---
+
+  az appservice plan create \
+    --name TradeDesk-Plan \
+    --resource-group TradeDesk-RG \
+    --is-linux \
+    --sku F1
+
+  NOTE: F1 = Free tier. 60 CPU min/day, 1GB RAM, 1GB storage
+  This is enough for personal trading dashboard.
+
+
+--- STEP 10: Create Web App ---
+
+  az webapp create \
+    --resource-group TradeDesk-RG \
+    --plan TradeDesk-Plan \
+    --name tradedesk-YOURNAME \
+    --deployment-container-image-name tradedeskregistry.azurecr.io/tradedesk:latest
+
+  IMPORTANT: Replace "tradedesk-YOURNAME" with something unique
+  e.g. tradedesk-rahul / tradedesk-amit / tradedesk-2024
+  This becomes your URL: https://tradedesk-YOURNAME.azurewebsites.net
+
+
+--- STEP 11: Configure ACR credentials ---
+
+  az webapp config container set \
+    --name tradedesk-YOURNAME \
+    --resource-group TradeDesk-RG \
+    --docker-registry-server-url https://tradedeskregistry.azurecr.io \
+    --docker-registry-server-user tradedeskregistry \
+    --docker-registry-server-password $(az acr credential show --name tradedeskregistry --query passwords[0].value -o tsv)
+
+
+--- STEP 12: Set environment to Production ---
+
+  az webapp config appsettings set \
+    --resource-group TradeDesk-RG \
+    --name tradedesk-YOURNAME \
+    --settings ASPNETCORE_ENVIRONMENT=Production
+
+
+--- STEP 13: Open your app ---
+
+  az webapp browse --resource-group TradeDesk-RG --name tradedesk-YOURNAME
+
+  → Browser opens at https://tradedesk-YOURNAME.azurewebsites.net
+  → Dashboard loads!
+
+
+════════════════════════════════════════════
+AFTER DEPLOYMENT — LOAD YOUR DATA
+════════════════════════════════════════════
+
+Replace localhost:5000 with your Azure URL in all steps below:
+
+1. Download stock history (do once):
+   https://tradedesk-YOURNAME.azurewebsites.net/api/history
+
+2. Add your positions via Swagger:
+   https://tradedesk-YOURNAME.azurewebsites.net/swagger
+
+3. Generate signals:
+   https://tradedesk-YOURNAME.azurewebsites.net/api/signals
+
+4. Dashboard with live data:
+   https://tradedesk-YOURNAME.azurewebsites.net
+
+
+════════════════════════════════════════════
+UPDATE YOUR APP (after code changes)
+════════════════════════════════════════════
+
+Just run these 3 commands from your project folder:
+
+  docker build -t tradedesk .
+  docker tag tradedesk tradedeskregistry.azurecr.io/tradedesk:latest
+  docker push tradedeskregistry.azurecr.io/tradedesk:latest
+
+Azure auto-redeploys within 2-3 minutes.
+
+
+════════════════════════════════════════════
+IMPORTANT — DATABASE PERSISTENCE
+════════════════════════════════════════════
+
+Free F1 tier does NOT have persistent storage.
+This means your SQLite DB resets when the app restarts.
+
+SOLUTIONS:
+
+Option A — Re-run /api/history after every restart (simplest)
+  → Bookmark: https://tradedesk-YOURNAME.azurewebsites.net/api/history
+  → Run it once, then add positions again
+
+Option B — Upgrade to B1 tier ($13/month) for persistent storage
+  → az appservice plan update --name TradeDesk-Plan --sku B1
+
+Option C — Use Azure SQL Database free tier (250MB free)
+  → We can switch from SQLite to Azure SQL if needed
+
+RECOMMENDATION: Start with Option A. It takes 2 minutes.
+The stock history downloads fast. Positions you add manually.
+
+
+════════════════════════════════════════════
+FREE TIER LIMITS
+════════════════════════════════════════════
+
+  ✅ 60 CPU minutes per day (enough for personal use)
+  ✅ 1 GB RAM
+  ✅ Custom domain supported
+  ✅ HTTPS included
+  ✅ Always free — no expiry
+  ⚠  App sleeps after 20 min inactivity (wakes in ~10 sec)
+  ⚠  No persistent disk storage
+  ⚠  No auto-scaling
+
+
+════════════════════════════════════════════
+TROUBLESHOOTING
+════════════════════════════════════════════
+
+App shows error page:
+  → az webapp log tail --name tradedesk-YOURNAME --resource-group TradeDesk-RG
+
+Docker push fails:
+  → Re-run: az acr login --name tradedeskregistry
+
+App name already taken:
+  → Change "tradedesk-YOURNAME" to something more unique
+
+App sleeps / slow first load:
+  → Normal for free tier. First request wakes it up (~10 seconds)
+  → Set up UptimeRobot.com (free) to ping every 5 min to keep awake
+
+════════════════════════════════════════════
+QUICK COMMAND SUMMARY (copy-paste ready)
+════════════════════════════════════════════
+
+# One time setup
+az login
+az group create --name TradeDesk-RG --location centralindia
+az acr create --resource-group TradeDesk-RG --name tradedeskregistry --sku Free
+az acr login --name tradedeskregistry
+az appservice plan create --name TradeDesk-Plan --resource-group TradeDesk-RG --is-linux --sku F1
+
+# First deploy
+docker build -t tradedesk .
+docker tag tradedesk tradedeskregistry.azurecr.io/tradedesk:latest
+docker push tradedeskregistry.azurecr.io/tradedesk:latest
+az webapp create --resource-group TradeDesk-RG --plan TradeDesk-Plan --name tradedesk-YOURNAME --deployment-container-image-name tradedeskregistry.azurecr.io/tradedesk:latest
+
+# Update (after code changes)
+docker build -t tradedesk .
+docker tag tradedesk tradedeskregistry.azurecr.io/tradedesk:latest
+docker push tradedeskregistry.azurecr.io/tradedesk:latest

@@ -1,0 +1,219 @@
+
+TRADEDESK — RAILWAY DEPLOYMENT GUIDE
+=====================================
+Your app will be live at: https://tradedesk-XXXX.up.railway.app
+Cost: FREE ($5 credit/month — more than enough for personal use)
+Time: 5 minutes total
+
+
+════════════════════════════════════════════
+WHAT YOU NEED
+════════════════════════════════════════════
+
+✅ GitHub account (free) — github.com
+✅ Railway account (free) — railway.app
+That's it. No Docker. No CLI. No Azure.
+
+
+════════════════════════════════════════════
+STEP 1 — PUT YOUR CODE ON GITHUB (3 min)
+════════════════════════════════════════════
+
+1. Go to github.com → Sign in (or create free account)
+
+2. Click the + button (top right) → "New repository"
+
+3. Fill in:
+   Repository name: TradeDeskAPI
+   Visibility: Private  ← important, keep your trading logic private
+   Click: Create repository
+
+4. Download GitHub Desktop from: desktop.github.com
+   Install and sign in with your GitHub account
+
+5. In GitHub Desktop:
+   → File → Add Local Repository
+   → Browse to your TradeDeskAPI folder
+   → Click "Add Repository"
+
+6. In GitHub Desktop:
+   → You'll see all your files listed
+   → Summary box: type "Initial commit"
+   → Click "Commit to main"
+   → Click "Publish repository"
+   → Keep "Private" checked
+   → Click "Publish Repository"
+
+   ✅ Code is now on GitHub
+
+
+════════════════════════════════════════════
+STEP 2 — DEPLOY ON RAILWAY (2 min)
+════════════════════════════════════════════
+
+1. Go to: railway.app
+   → Click "Start a New Project"
+   → Sign in with GitHub (authorize Railway)
+
+2. Click "Deploy from GitHub repo"
+   → Select your "TradeDeskAPI" repository
+   → Click "Deploy Now"
+
+3. Railway auto-detects it's a .NET project
+   → Build starts automatically (takes 2-3 minutes)
+   → You'll see build logs scrolling
+
+4. Wait for: "✅ Build Successful"
+
+5. Click "Settings" tab → "Domains"
+   → Click "Generate Domain"
+   → You get: https://tradedesk-XXXX.up.railway.app
+
+   ✅ App is LIVE!
+
+
+════════════════════════════════════════════
+STEP 3 — ADD PERSISTENT STORAGE (1 min)
+════════════════════════════════════════════
+
+This keeps your database alive between restarts.
+
+1. In your Railway project dashboard
+   → Click "+ New" → "Volume"
+
+2. Configure:
+   Mount Path: /app/data
+   → Click "Create"
+
+3. Railway automatically attaches it to your app
+   → Your SQLite DB now survives restarts ✅
+
+
+════════════════════════════════════════════
+STEP 4 — SET ENVIRONMENT VARIABLES (1 min)
+════════════════════════════════════════════
+
+1. In Railway → click your service → "Variables" tab
+
+2. Add these variables:
+   Click "New Variable" for each:
+
+   ASPNETCORE_ENVIRONMENT    =  Production
+   TradeDeskSettings__DatabasePath  =  /app/data/tradedesk.db
+
+   NOTE: Double underscore __ between sections in Railway env vars
+
+3. Click "Deploy" to apply — app redeploys in 30 seconds
+
+
+════════════════════════════════════════════
+STEP 5 — LOAD YOUR DATA
+════════════════════════════════════════════
+
+Open your Railway URL in browser and run these:
+
+1. Download all stock history (open in browser, wait 30 sec):
+   https://tradedesk-XXXX.up.railway.app/api/history
+
+2. Add your positions via Swagger:
+   https://tradedesk-XXXX.up.railway.app/swagger
+
+3. Generate signals:
+   https://tradedesk-XXXX.up.railway.app/api/signals
+
+4. Open your dashboard:
+   https://tradedesk-XXXX.up.railway.app
+
+   Change API_BASE in Settings tab to your Railway URL
+   Click TEST CONNECTION → should show green ✅
+
+
+════════════════════════════════════════════
+STEP 6 — UPDATE DASHBOARD API URL
+════════════════════════════════════════════
+
+Your dashboard HTML currently points to localhost:5000
+You need to update the default API URL.
+
+Option A — Update in Settings tab (easiest):
+  1. Open your Railway app
+  2. Click SETTINGS tab
+  3. Change API URL to: https://tradedesk-XXXX.up.railway.app
+  4. Click SAVE SETTINGS
+
+Option B — Update in index.html (permanent):
+  Find this line in index.html:
+    let API_BASE = localStorage.getItem('api_base') || 'http://localhost:5000';
+  Change to:
+    let API_BASE = localStorage.getItem('api_base') || 'https://tradedesk-XXXX.up.railway.app';
+  Then push to GitHub — Railway auto-redeploys
+
+
+════════════════════════════════════════════
+HOW TO UPDATE YOUR APP AFTER CODE CHANGES
+════════════════════════════════════════════
+
+1. Make your changes in Visual Studio
+2. Open GitHub Desktop
+3. You'll see changed files listed
+4. Type a commit message: "Added exit button fix"
+5. Click "Commit to main"
+6. Click "Push origin"
+
+Railway detects the push and auto-redeploys in ~2 minutes.
+Zero manual steps needed.
+
+
+════════════════════════════════════════════
+RAILWAY FREE TIER LIMITS
+════════════════════════════════════════════
+
+  ✅ $5 free credit per month
+  ✅ Enough for ~500 hours of runtime (your app uses ~0.01$/hr)
+  ✅ Never sleeps — always on
+  ✅ 1GB RAM
+  ✅ Persistent volume storage
+  ✅ Automatic HTTPS
+  ✅ Custom domain supported
+  ✅ Auto-deploy on GitHub push
+  ℹ  If you exceed $5 — app pauses until next month
+     (very unlikely for personal trading dashboard)
+
+
+════════════════════════════════════════════
+TROUBLESHOOTING
+════════════════════════════════════════════
+
+Build fails:
+  → Check Railway build logs
+  → Most common: missing NuGet package
+  → Solution: check TradeDeskAPI.csproj has all packages listed
+
+App crashes on start:
+  → Railway → Deployments → click latest → View Logs
+  → Look for "Exception" in logs
+
+Database resets:
+  → Volume not attached — redo Step 3
+  → Check env variable TradeDeskSettings__DatabasePath = /app/data/tradedesk.db
+
+CORS error in browser:
+  → Already handled — Program.cs has AllowAnyOrigin()
+
+Dashboard shows DEMO mode:
+  → Go to SETTINGS tab
+  → Change URL to your Railway URL
+  → Click TEST CONNECTION
+
+
+════════════════════════════════════════════
+QUICK SUMMARY
+════════════════════════════════════════════
+
+1. Push code to GitHub (GitHub Desktop — 2 clicks)
+2. Connect Railway to GitHub repo (railway.app — 1 click)
+3. Add Volume at /app/data (1 click)
+4. Set env vars (2 variables)
+5. Open https://your-app.up.railway.app
+
+Done. Your P&F trading dashboard is live.
